@@ -4,6 +4,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 public class Main {
+  static final double TOL = 1e-5;
+
   public static void main(String[] args) {
     System.out.println("Целевая функция: f(x,y,z) = x^2 + y^2 + z^2");
     System.out.println("Ограничения:");
@@ -33,11 +35,11 @@ public class Main {
               if (Double.isNaN(u[0]) || Double.isNaN(u[1]) || Double.isNaN(u[2])) continue;
 
               double maxRes = Math.max(Math.abs(Lagrange.h1(u[0], u[1], u[2])), Math.abs(Lagrange.h2(u[0], u[1])));
-              if (maxRes > 1e-5) continue;
+              if (maxRes > TOL) continue;
 
               boolean dup = false;
               for (double[] v : candidates)
-                if (Math.hypot(u[0] - v[0], u[1] - v[1]) < 1e-5 && Math.abs(u[2] - v[2]) < 1e-5) { dup = true; break; }
+                if (Math.hypot(u[0] - v[0], u[1] - v[1]) <= TOL && Math.abs(u[2] - v[2]) <= TOL) { dup = true; break; }
               if (!dup) candidates.add(u);
             }
 
