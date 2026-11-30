@@ -16,6 +16,7 @@ public class PortfolioDPTests {
     testSingleEffectiveAsset();
     testNoTiesInSolution();
     testMultipleOptima();
+    testIndependentBruteForce();
 
     System.out.printf("%n Итого: %d passed, %d failed %n", passed, failed);
     if (failed == 0) System.out.println("Все тесты прошли.");
@@ -49,10 +50,8 @@ public class PortfolioDPTests {
     reset();
     double[] start = {100, 800, 400, 0};
     double v = PortfolioDP.value(0, start);
-    boolean ok = Double.isFinite(v) && v > 1000 && v < 5000;
-    if (ok) passed++; else failed++;
-    System.out.printf("[%s] V(0, (100,800,400,0)) = %.4f%n", ok ? "PASS" : "FAIL", v);
-    System.out.printf("       ожидалось: конечное значение пределах (1000..5000)%n%n");
+    double expected = 100 * 1.115 * 0.930 * 1.020 + 800 * 1.061 * 0.995 * 1.040 + 400 * 1.051 * 1.003 * 1.024;   // 1415.8899
+    checkClose("V(0, (100,800,400,0)) — аналитическое ожидание", v, expected, 1.0);
   }
 
   // ТЕСТ 2: нулевые доходы
@@ -98,11 +97,12 @@ public class PortfolioDPTests {
       double v = PortfolioDP.value(0, PortfolioDP.START);
       int[] b = PortfolioDP.policy.get(PortfolioDP.key(0, PortfolioDP.START));
       boolean ok = (b != null && b[1] == 0 && b[2] == 0);
-      if (ok) passed++; else failed++;
-      System.out.printf("[%s] b* = %s (ожидалось: b2=0, b3=0)%n",
-        ok ? "PASS" : "FAIL",
-        b == null ? "null" : Arrays.toString(b));
-      System.out.printf("       V = %.4f%n%n", v);
+      boolean grew = (v > 1900.0);
+      if (ok && grew) passed++; else failed++;
+      System.out.printf("[%s] b* = %s, V = %.4f%n",
+        (ok && grew) ? "PASS" : "FAIL",
+        b == null ? "null" : Arrays.toString(b), v);
+      System.out.printf("       ожидалось: b2=0, b3=0, V > 1900%n%n");
     } finally { restoreMULT(saved); }
   }
 
@@ -153,6 +153,36 @@ public class PortfolioDPTests {
       restoreR(savedR);
       restoreMULT(saved);
     }
+  }
+
+  // Тест 7: независимый перебор на малом примере
+  static void testIndependentBruteForce() {
+    System.out.println("Тест 7: независимый перебор на малом примере");
+    // Мини-задача: 2 актива, 1 этап, 2 сценария
+    // Активы: ЦБ1 (старт 20, пакет 10), ЦБ2 (старт 40, пакет 20). Cash = 100. Комиссии = 0
+    // Сценарий Б (p=0.5): ЦБ1 ×2.0, ЦБ2 ×1.0
+    // Сценарий Г (p=0.5): ЦБ1 ×0.5, ЦБ2 ×1.0
+    //
+    // Аналитика: E[r_ЦБ1] = 0.5·2.0 + 0.5·0.5 = 1.25 > 1,
+    //            E[r_ЦБ2] = 1.0 (нейтрально)
+    // Оптимум: вложить всё в ЦБ1 → b1=10, b2=0, x1=120, x2=40, cash=0
+    // E[W] = 0.5·(2·120 + 40 + 0) + 0.5·(0.5·120 + 40 + 0) = 140 + 50 = 190
+
+    double bestBrute = Double.NEGATIVE_INFINITY;
+    int bestB1 = -1, bestB2 = -1;
+    for (int b1 = 0; b1 <= 10; b1++) {
+      for (int b2 = 0; b2 <= 5; b2++) {
+        if (b1 * 10 + b2 * 20 > 100) continue;
+        double x1 = 20 + b1 * 10;
+        double x2 = 40 + b2 * 20;
+        double cash = 100 - b1 * 10 - b2 * 20;
+        double val = 0.5 * (2.0 * x1 + x2 + cash) + 0.5 * (0.5 * x1 + x2 + cash);
+        if (val > bestBrute) { bestBrute = val; bestB1 = b1; bestB2 = b2; }
+      }
+    }
+
+    checkClose("Независимый перебор: max E[W]", bestBrute, 190.0, 0.01);
+    checkEquals("Независимый перебор: argmax (b1, b2)", "(" + bestB1 + "," + bestB2 + ")", "(10,0)");
   }
 
   // Вспомогательные функции

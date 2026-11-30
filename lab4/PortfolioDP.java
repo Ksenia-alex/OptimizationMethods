@@ -22,10 +22,25 @@ public class PortfolioDP {
   static Map<String, int[]> policy = new HashMap<>();
 
   public static void main(String[] args) {
+    // замеры времени и памяти
+    Runtime rt = Runtime.getRuntime();
+    System.gc();
+    long memBefore = rt.totalMemory() - rt.freeMemory();
+    long startTime = System.nanoTime();
+
     fillData();
     double v1 = value(0, START);
     System.out.printf(Locale.US, "V1 = %.4f%n", v1);
     System.out.printf(Locale.US, "Доход = %.4f%n", v1 - 1900);
+    System.out.println();
+
+    long memAfter = rt.totalMemory() - rt.freeMemory();
+    long endTime = System.nanoTime();
+
+    System.out.printf(Locale.US, "Время value() = %.3f с%n", (endTime - startTime) / 1e9);
+    System.out.printf(Locale.US, "Состояний в memo = %d%n", memo.size());
+    System.out.printf(Locale.US, "Состояний в policy = %d%n", policy.size());
+    System.out.printf(Locale.US, "Память до/после: %.1f МБ / %.1f МБ%n", memBefore / 1e6, memAfter / 1e6);
     System.out.println();
     printPolicy(0, START, "");
   }
@@ -78,15 +93,17 @@ public class PortfolioDP {
   }
 
   // допустимые действия
-  // возвращает все b = (b1, b2, b3), которые имеет смысл проверить
+  // возвращает все b = (b1, b2, b3)
   static List<int[]> options(int stage, double[] s) {
     List<int[]> res = new ArrayList<>();
     res.add(new int[]{0, 0, 0});
 
-    // одиночные сделки по каждому активу
+    int[] maxSell = new int[3];
+    for (int i = 0; i < 3; i++) maxSell[i] = Math.max(0, (int) Math.floor((s[i] - MIN[i]) / P[i] + EPS));
+
+    // одиночные сделки
     for (int i = 0; i < 3; i++) {
-      int maxSell = (int) Math.floor((s[i] - MIN[i]) / P[i] + EPS);
-      for (int n = 1; n <= maxSell; n++) {
+      for (int n = 1; n <= maxSell[i]; n++) {
         int[] a = new int[3]; a[i] = -n; res.add(a);
       }
       int maxBuy = (int) Math.floor(s[3] / (P[i] + R[i]) + EPS);
@@ -96,17 +113,14 @@ public class PortfolioDP {
     }
 
     // пары (продать один, купить другой)
-    if (stage <= 1) {
-      for (int si = 0; si < 3; si++) {
-        int maxSell = (int) Math.floor((s[si] - MIN[si]) / P[si] + EPS);
-        for (int ns = 1; ns <= maxSell; ns++) {
-          double cashAvail = s[3] + ns * (P[si] - R[si]);
-          for (int bi = 0; bi < 3; bi++) {
-            if (bi == si) continue;
-            int maxBuy = (int) Math.floor(cashAvail / (P[bi] + R[bi]) + EPS);
-            for (int nb = 1; nb <= maxBuy; nb++) {
-              int[] a = new int[3]; a[si] = -ns; a[bi] = nb; res.add(a);
-            }
+    for (int si = 0; si < 3; si++) {
+      for (int ns = 1; ns <= maxSell[si]; ns++) {
+        double cashAvail = s[3] + ns * (P[si] - R[si]);
+        for (int bi = 0; bi < 3; bi++) {
+          if (bi == si) continue;
+          int maxBuy = (int) Math.floor(cashAvail / (P[bi] + R[bi]) + EPS);
+          for (int nb = 1; nb <= maxBuy; nb++) {
+            int[] a = new int[3]; a[si] = -ns; a[bi] = nb; res.add(a);
           }
         }
       }
@@ -114,16 +128,19 @@ public class PortfolioDP {
 
     // для этапа 1 добавляем комбинации
     if (stage == 0) {
-      for (int n1 = 0; n1 <= 23; n1++) {
-        for (int n3 = 0; n3 <= 5; n3++) {
-          if (n1 == 0 && n3 == 0) continue;
-          double cost = n1 * (P[0] + R[0]) + n3 * (P[2] + R[2]);
-          if (cost <= s[3] + EPS) res.add(new int[]{n1, 0, n3});
-        }
-        for (int n2 = 0; n2 <= 2; n2++) {
-          if (n1 == 0 && n2 == 0) continue;
-          double cost = n1 * (P[0] + R[0]) + n2 * (P[1] + R[1]);
-          if (cost <= s[3] + EPS) res.add(new int[]{n1, n2, 0});
+      int maxBuy0 = (int) Math.floor(s[3] / (P[0] + R[0]) + EPS);
+      int maxBuy1 = (int) Math.floor(s[3] / (P[1] + R[1]) + EPS);
+      int maxBuy2 = (int) Math.floor(s[3] / (P[2] + R[2]) + EPS);
+
+      for (int b1 = 0; b1 <= maxBuy0; b1++) {
+        for (int b2 = 0; b2 <= maxBuy1; b2++) {
+          for (int b3 = 0; b3 <= maxBuy2; b3++) {
+            double spend = b1 * (P[0] + R[0]) + b2 * (P[1] + R[1]) + b3 * (P[2] + R[2]);
+            if (spend > s[3] + EPS) continue;
+            double remaining = s[3] - spend;
+            if (remaining >= P[0] + R[0] - EPS) continue;
+            res.add(new int[]{b1, b2, b3});
+          }
         }
       }
     }
