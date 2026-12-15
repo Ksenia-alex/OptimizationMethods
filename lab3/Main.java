@@ -91,5 +91,6 @@ public class Main {
     else
       System.out.println("Глобальный минимум не найден.");
     System.out.println("Глобальный максимум: не существует");
+    Plot.showAndSave();
   }
 }
