@@ -40,6 +40,7 @@ public class Main {
     System.out.println("Отрезок: [" + a + ", " + b + "]");
     System.out.println("Точность eps: " + eps);
     System.out.println("Константа L: " + L);
+    System.out.println("Константа L через 2 производную: " + estimateLipschitzDerivative(f, a, b, 2000));
     System.out.println("Статус: " + result.status + "\n");
     if (!Double.isFinite(result.x) || !Double.isFinite(result.y)) return;
     System.out.println("Количество итераций: " + result.iteration);
@@ -74,5 +75,22 @@ public class Main {
       prevY = y;
     }
     return maxSlope * 2.1 + 1e-9;
+  }
+
+  public static double estimateLipschitzDerivative(DoubleUnaryOperator f, double a, double b, int n) {
+    double dx = (b - a) / n;
+    double mid = 0.5 * (a + b);
+    double h = dx;
+    double fMid = (f.applyAsDouble(mid + h) - f.applyAsDouble(mid - h)) / (2 * h);  // f'(mid) центральная разность
+    double M = 0.0;
+    for (int i = 1; i < n; i++) {
+      double x = a + i * dx;
+      double fpp =
+        (f.applyAsDouble(x + h) - 2 * f.applyAsDouble(x) + f.applyAsDouble(x - h))
+          / (h * h);
+      if (Double.isFinite(fpp)) M = Math.max(M, Math.abs(fpp));
+    }
+    double L = Math.abs(fMid) + M * (b - a) / 2.0;  // верхняя оценка: L ≤ |f'(mid)| + M·(b−a)/2
+    return L * 2.1 + 1e-9;
   }
 }
